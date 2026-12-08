@@ -96,6 +96,8 @@ def eight_k():
 
 if not API_KEY:
     raise SystemExit("❌ GEMINI_API_KEY is not set. Copy .env.example to .env first.")
+if not MODEL_ID:
+    raise SystemExit("❌ MODEL_ID is not set. Add it to .env (see .env.example).")
 
 print(f"\n🔎 Probing {MODEL_ID}\n\n── 1) Model access")
 check("models.get", model_info)

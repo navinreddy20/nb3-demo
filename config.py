@@ -18,7 +18,7 @@ load_dotenv(ROOT / ".env")
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 API_URL = f"{API_BASE}/interactions"
-MODEL_ID = "paper-volcano-eap"  # ← the only line to change at launch
+MODEL_ID = os.getenv("MODEL_ID", "")  # set in .env: the only place to change at launch
 FAST_THINKING = "medium"        # minimal | medium | high (API default: high)
 TIMEOUT = 300                   # seconds: 8K and layer splits can take minutes
 
@@ -42,6 +42,8 @@ def create_interaction(prompt, *, thinking=None, task=None, previous_id=None,
     """
     if not API_KEY:
         raise DemoError("GEMINI_API_KEY is not set. Copy .env.example to .env first.")
+    if not MODEL_ID:
+        raise DemoError("MODEL_ID is not set. Add it to .env (see .env.example).")
 
     body = {"model": MODEL_ID, "input": prompt, "response_modalities": list(modalities)}
     gen = {}

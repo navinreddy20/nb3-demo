@@ -3,7 +3,7 @@
 Six short Python scripts (a probe plus five demos) and two HTML pages for a 5-minute developer video.
 Every call is a plain `requests.post` to `POST /v1beta/interactions`, with no SDK and no `.whl`.
 
-`config.py` holds everything shared: `MODEL_ID`, `FAST_THINKING`, the headers, and the
+`config.py` holds everything shared: `MODEL_ID` (read from `.env`), `FAST_THINKING`, the headers, and the
 `create_interaction()`, `extract_outputs()`, and `save()` helpers.
 
 ## Setup
@@ -11,7 +11,7 @@ Every call is a plain `requests.post` to `POST /v1beta/interactions`, with no SD
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # paste your key into .env, off camera
+cp .env.example .env        # paste your key and model ID into .env, off camera
 ```
 
 ## Run order
@@ -70,7 +70,7 @@ Tabs 3 to 5 show some results as fixed text: the red-pixel count, the edit and u
 
 ## Launch-night scrub checklist
 
-- [ ] Set `MODEL_ID` in `config.py` to the public model ID. It is the only place the ID lives.
+- [ ] Set `MODEL_ID` in `.env` to the public model ID. It is the only place the ID lives.
 - [ ] Check the launch docs for the endpoint path, the `Api-Revision` value, and field names
       (`image_config.task`, `background`, `image_size: "8K"`, `annotations`).
 - [ ] Run `python3 00_probe_capabilities.py` against the public ID until every line is OK.
@@ -78,7 +78,7 @@ Tabs 3 to 5 show some results as fixed text: the red-pixel count, the edit and u
       `rm -rf output parallax/layer_*.png`, then rerun 01 to 05.
 - [ ] Update the fixed numbers in `showcase.html` (Tabs 3 to 5) to match the new outputs.
 - [ ] Move the early-access reference doc out of this folder.
-- [ ] `grep -rniIw --exclude-dir=.venv -e volcano -e eap .` finds nothing but this checklist,
+- [ ] `grep -rniIw --exclude-dir=.venv -e <codename> -e eap .` finds nothing but this checklist,
       then delete this section.
 - [ ] `.env` stays hidden in the Explorer (`.vscode/settings.json`). Never open, `cat`, `echo`,
       or `ls -a` it on screen. Rotate the key if it ever appeared.
