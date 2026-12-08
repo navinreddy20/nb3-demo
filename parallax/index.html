@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Layer Parallax Viewer</title>
+  <style>
+    :root {
+      --bg: #07080c;
+      --text: #eceef4;
+      --muted: #8b91a3;
+      --line: rgba(255, 255, 255, 0.12);
+      --accent: #8fa8ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      overflow: hidden;
+      color: var(--text);
+      background: radial-gradient(120% 90% at 50% 40%, #181c2b 0%, var(--bg) 65%);
+      font: 15px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    header, footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 28px;
+    }
+    h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    h1 span { color: var(--muted); font-weight: 400; }
+    .controls { display: flex; gap: 10px; }
+    button {
+      font: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.1); }
+    button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #0b0e18; }
+    kbd { margin-left: 8px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; opacity: 0.6; }
+
+    .stage { position: relative; display: grid; place-items: center; min-height: 0; perspective: 1800px; }
+    .stack { position: relative; height: min(74vh, 1100px); aspect-ratio: 3 / 4; transform-style: preserve-3d; }
+    .layer { position: absolute; inset: 0; transition: opacity 0.45s ease; }
+    .layer img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+    .layer.bg img { box-shadow: 0 60px 140px -30px rgba(0, 0, 0, 0.8); }
+    .layer::after {                       /* layer bounds, visible only when exploded */
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: 1px solid var(--accent);
+      opacity: calc(var(--ex, 0) * 0.55);
+    }
+    .tag {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 10px);
+      font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      white-space: nowrap;
+      opacity: var(--ex, 0);
+    }
+    .stack.fg-off .layer.fg { opacity: 0; }
+
+    .empty { position: absolute; inset: 0; display: none; place-content: center; gap: 12px; text-align: center; color: var(--muted); }
+    .empty code { color: var(--text); background: rgba(255, 255, 255, 0.06); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+    body.no-layers .empty { display: grid; }
+    body.no-layers .stack, body.no-layers .controls { visibility: hidden; }
+    footer { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Layer Decomposition <span>· parallax viewer</span></h1>
+    <div class="controls">
+      <button id="explode" aria-pressed="false">Explode 3D Layers<kbd>E</kbd></button>
+      <button id="foregrounds" aria-pressed="true">Toggle Foregrounds<kbd>F</kbd></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="stack" id="stack"></div>
+    <div class="empty">
+      <div>No layers found yet.</div>
+      <code>python3 02_layer_decompose.py</code>
+      <div>then refresh this page.</div>
+    </div>
+  </main>
+
+  <footer>
+    <span>Move the mouse to shift perspective</span>
+    <span id="status">Loading layers…</span>
+  </footer>
+
+  <script>
+    const N = 4;                        // layer_0.png … layer_3.png
+    const PERSPECTIVE = 1800;           // keep in sync with .stage { perspective }
+    const FLAT_GAP = 60;                // px of depth between layers at rest
+    const EXPLODE_GAP = 170;            // px of depth between layers when exploded
+
+    const stack = document.getElementById("stack");
+    const explodeBtn = document.getElementById("explode");
+    const fgBtn = document.getElementById("foregrounds");
+    const statusEl = document.getElementById("status");
+    const bust = Date.now();            // always show the freshest layers after a re-run
+
+    let layers = [];
+    let loaded = 0;
+
+    for (let i = 0; i < N; i++) {
+      const el = document.createElement("div");
+      el.className = `layer ${i === 0 ? "bg" : "fg"}`;
+
+      const img = new Image();
+      img.alt = `layer_${i}`;
+      img.draggable = false;
+      img.src = `layer_${i}.png?v=${bust}`;
+
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = `layer_${i}.png${i === 0 ? " · inpainted background" : ""}`;
+
+      img.onload = () => {
+        loaded++;
+        if (i === 0) stack.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+        statusEl.textContent = `${loaded} registered layer${loaded === 1 ? "" : "s"}`;
+      };
+      img.onerror = () => {
+        el.remove();
+        layers = layers.filter((l) => l !== el);
+        document.body.classList.toggle("no-layers", layers.length === 0);
+      };
+
+      el.append(img, tag);
+      stack.append(el);
+      layers.push(el);
+    }
+
+    // ── Interaction state: targets (m*, exploded) eased into current values (c*, ex)
+    let mx = 0, my = 0, cx = 0, cy = 0, ex = 0, exploded = false;
+
+    addEventListener("pointermove", (e) => {
+      mx = (e.clientX / innerWidth) * 2 - 1;
+      my = (e.clientY / innerHeight) * 2 - 1;
+    });
+    document.documentElement.addEventListener("mouseleave", () => { mx = 0; my = 0; });
+
+    function toggleExplode() {
+      exploded = !exploded;
+      explodeBtn.setAttribute("aria-pressed", String(exploded));
+    }
+    function toggleForegrounds() {
+      const hidden = stack.classList.toggle("fg-off");
+      fgBtn.setAttribute("aria-pressed", String(!hidden));
+    }
+    explodeBtn.addEventListener("click", toggleExplode);
+    fgBtn.addEventListener("click", toggleForegrounds);
+    addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "e") toggleExplode();
+      if (key === "f") toggleForegrounds();
+    });
+
+    function tick() {
+      cx += (mx - cx) * 0.08;
+      cy += (my - cy) * 0.08;
+      ex += ((exploded ? 1 : 0) - ex) * 0.07;
+
+      const rotY = -cx * (9 + 9 * ex) + 30 * ex;   // looking from the right reveals the right side
+      const rotX = cy * (7 + 5 * ex) + 18 * ex;
+      const s = 1 - 0.25 * ex;
+      stack.style.setProperty("--ex", ex.toFixed(3));
+      stack.style.transform = `scale3d(${s}, ${s}, ${s}) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+
+      const mid = (layers.length - 1) / 2;
+      layers.forEach((el, i) => {
+        const z = i * FLAT_GAP * (1 - ex) + (i - mid) * EXPLODE_GAP * ex;
+        // At rest, cancel perspective growth so layers line up pixel-for-pixel
+        const fit = ((PERSPECTIVE - z) / PERSPECTIVE) * (1 - ex) + ex;
+        const px = -cx * i * 8 * (1 - ex);
+        const py = -cy * i * 6 * (1 - ex);
+        el.style.transform = `translate3d(${px}px, ${py}px, ${z}px) scale(${fit})`;
+      });
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

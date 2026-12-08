@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nano Banana 3 - Live Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; background: #0d1117; color: #f0f6fc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; align-items: center; padding: 24px;
+    }
+    .nav { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    button {
+      padding: 10px 18px; border-radius: 8px; border: 1px solid #30363d;
+      background: #161b22; color: #f0f6fc; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: 0.15s;
+    }
+    button:hover { border-color: #58a6ff; }
+    button.active { background: #238636; border-color: #2ea043; }
+    .panel { display: none; width: 100%; max-width: 1040px; }
+    .panel.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .card-box {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 20px;
+    }
+    .controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+    /* Tab 1: Editable SVG */
+    .svg-grid { display: grid; grid-template-columns: 1fr 420px; gap: 28px; width: 100%; align-items: start; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 6px; font-family: monospace; }
+    .field input {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d;
+      background: #0d1117; color: #f0f6fc; font-size: 15px;
+    }
+    .code-snippet {
+      margin-top: 12px; padding: 12px; border-radius: 8px; background: #0d1117;
+      border: 1px solid #30363d; font-family: monospace; font-size: 13px; color: #7ee787;
+      word-break: break-all;
+    }
+    #svgHost svg { width: 100%; height: auto; border-radius: 10px; display: block; }
+
+    /* Tab 2: 3D Layers */
+    .stage { width: 390px; aspect-ratio: 3 / 4; perspective: 1200px; }
+    .stack {
+      width: 100%; height: 100%; position: relative;
+      transform-style: preserve-3d; transition: transform 0.18s ease-out;
+    }
+    .layer {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+      border-radius: 12px; pointer-events: none;
+      transition: transform 0.55s cubic-bezier(.2,.8,.2,1), opacity 0.3s, box-shadow 0.4s;
+    }
+    .exploded .stack { transform: rotateY(-28deg) rotateX(10deg); }
+    .exploded .layer { box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
+    .exploded .l0 { transform: translateZ(0px); }
+    .exploded .l1 { transform: translateZ(55px); }
+    .exploded .l2 { transform: translateZ(110px); }
+    .exploded .l3 { transform: translateZ(165px); }
+
+    /* Tab 3: Cutouts & Transparent Icons */
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; }
+    .img-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .img-wrap {
+      border-radius: 10px; padding: 12px; display: flex; flex-direction: column;
+      align-items: center; gap: 8px; transition: background 0.25s;
+      background: #0d1117; border: 1px solid #30363d;
+    }
+    .img-wrap img { width: 100%; height: 220px; object-fit: contain; }
+    .img-wrap span { font-size: 12px; color: #8b949e; }
+    .bg-light .trans { background: #f6f8fa; }
+    .bg-light .trans span { color: #24292f; }
+    .bg-neon .trans { background: linear-gradient(135deg, #6e40c9, #1f6feb); }
+    .bg-neon .trans span { color: #ffffff; }
+
+    /* Tab 4: Locked Edit (Cup & Table) */
+    .mask-grid { display: grid; grid-template-columns: 480px 1fr; gap: 24px; width: 100%; align-items: start; }
+    .compare {
+      --pos: 50%;
+      position: relative; width: 100%; aspect-ratio: 1 / 1;
+      border-radius: 12px; overflow: hidden; border: 1px solid #30363d;
+      cursor: ew-resize; user-select: none;
+    }
+    .compare img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; pointer-events: none;
+    }
+    .compare .before-img { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+    .compare .mask-overlay { opacity: 0; transition: opacity 0.2s; mix-blend-mode: screen; }
+    .compare.show-mask .mask-overlay { opacity: 0.45; }
+    .compare .divider {
+      position: absolute; top: 0; bottom: 0; left: var(--pos);
+      width: 2px; background: #58a6ff; box-shadow: 0 0 12px rgba(88, 166, 255, 0.9);
+      pointer-events: none;
+    }
+    .badge {
+      position: absolute; top: 12px; padding: 5px 10px; border-radius: 6px;
+      background: rgba(13, 17, 23, 0.78); font-size: 12px; font-weight: 600;
+      border: 1px solid #30363d; pointer-events: none;
+    }
+    .badge.left { left: 12px; }
+    .badge.right { right: 12px; }
+    .slider-bar { width: 100%; margin-top: 14px; accent-color: #58a6ff; cursor: pointer; }
+    .side-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .mini-card {
+      background: #0d1117; border: 1px solid #30363d; border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .mini-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 6px; }
+    .mini-card span { font-size: 12px; color: #8b949e; text-align: center; }
+    .stat-pill {
+      margin-top: 16px; padding: 12px 14px; border-radius: 8px; background: #0d1117;
+      border: 1px solid #30363d; font-family: monospace; font-size: 13px; color: #7ee787;
+    }
+
+    /* Tab 5: 4K Upscale */
+    .upscale-pill {
+      display: inline-flex; align-items: center; gap: 12px; padding: 9px 16px;
+      border-radius: 999px; background: #161b22; border: 1px solid #30363d;
+      font-family: monospace; font-size: 13px; color: #7ee787;
+    }
+    .upscale-pill b { color: #f0f6fc; }
+    .upscale-pill i { font-style: normal; color: #30363d; }
+    .zoom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; }
+    .zoom-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .zoom-head span { font-size: 12px; color: #8b949e; font-family: monospace; }
+    .zoom-frame {
+      position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden;
+      border-radius: 10px; border: 1px solid #30363d; background: #0d1117; cursor: crosshair;
+    }
+    .zoom-frame img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    .lens {
+      position: absolute; width: 200px; height: 200px; border-radius: 10px; pointer-events: none;
+      border: 2px solid #58a6ff; background-repeat: no-repeat; background-color: #0d1117;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 14px 36px rgba(0, 0, 0, 0.65);
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .lens::after {
+      content: "4×"; position: absolute; right: 6px; bottom: 6px; padding: 2px 6px;
+      border-radius: 4px; background: rgba(13, 17, 23, 0.8); font: 600 11px monospace; color: #58a6ff;
+    }
+    .zoom-grid.zooming .lens { opacity: 1; }
+    .zoom-hint { font-size: 12px; color: #8b949e; }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <button class="tab active" data-tab="t1">1. Editable SVG</button>
+    <button class="tab" data-tab="t2">2. 3D Layers</button>
+    <button class="tab" data-tab="t3">3. Cutouts &amp; Transparent</button>
+    <button class="tab" data-tab="t4">4. Locked Edit</button>
+    <button class="tab" data-tab="t5">5. 4K Upscale</button>
+  </div>
+
+  <!-- TAB 1: EDITABLE SVG -->
+  <section id="t1" class="panel active">
+    <div class="svg-grid">
+      <div class="card-box">
+        <h3 style="margin-bottom: 14px;">Edit text inside <code>output/poster.svg</code></h3>
+        <div id="svgFields">Loading SVG text elements…</div>
+        <div class="code-snippet" id="svgCode">&lt;text&gt;…&lt;/text&gt;</div>
+      </div>
+      <div class="card-box" id="svgHost"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 3D LAYERS -->
+  <section id="t2" class="panel">
+    <div class="controls">
+      <button id="explodeBtn">Explode 3D Layers</button>
+      <button id="bgBtn">Hide Foregrounds (Show Clean BG)</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="stack" id="stack">
+        <img class="layer l0" src="parallax/layer_0.png" alt="Layer 0" />
+        <img class="layer l1 fg" src="parallax/layer_1.png" alt="Layer 1" />
+        <img class="layer l2 fg" src="parallax/layer_2.png" alt="Layer 2" />
+        <img class="layer l3 fg" src="parallax/layer_3.png" alt="Layer 3" />
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: CUTOUTS & TRANSPARENT -->
+  <section id="t3" class="panel">
+    <div class="controls">
+      <button id="swapBg">Switch Background (Dark / Light / Gradient)</button>
+    </div>
+    <div class="split" id="cutoutArea">
+      <div class="card-box">
+        <h3>Red-Box Object Cutout</h3>
+        <div class="img-pair">
+          <div class="img-wrap"><img src="output/shelf_marked.png" /><span>Input (red box)</span></div>
+          <div class="img-wrap trans"><img src="output/bottle_cutout.png" /><span>Cutout (0 red pixels)</span></div>
+        </div>
+      </div>
+      <div class="card-box">
+        <h3>True Transparent + Follow-Up Edit</h3>
+        <div class="img-pair">
+          <div class="img-wrap trans"><img src="output/compass.png" /><span>Turn 1: Brass</span></div>
+          <div class="img-wrap trans"><img src="output/compass_verdigris.png" /><span>Turn 2: Copper (same shape)</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: LOCKED EDIT (CUP & TABLE) -->
+  <section id="t4" class="panel">
+    <div class="controls">
+      <button id="toggleMask">Show Mask Box Overlay</button>
+      <button id="snapBefore">Before (Blue Mug)</button>
+      <button id="snapAfter">After (Terracotta Mug)</button>
+    </div>
+    <div class="mask-grid">
+      <div class="card-box">
+        <div class="compare" id="compare">
+          <img src="output/desk_edited.png" alt="After edit" />
+          <img class="before-img" src="output/desk.png" alt="Before edit" />
+          <img class="mask-overlay" src="output/desk_mask.png" alt="Mask overlay" />
+          <span class="badge left">Original</span>
+          <span class="badge right">Edited (16.5s)</span>
+          <div class="divider"></div>
+        </div>
+        <input class="slider-bar" id="compareSlider" type="range" min="0" max="100" value="50" />
+      </div>
+
+      <div class="card-box">
+        <h3 style="margin-bottom: 14px;">Edit Inside White, Lock Everything Black</h3>
+        <div class="side-cards">
+          <div class="mini-card">
+            <img src="output/desk_mask.png" alt="Binary mask" />
+            <span>Mask input<br />White = edit, Black = locked</span>
+          </div>
+          <div class="mini-card">
+            <img src="output/desk_diff.png" alt="Pixel diff" />
+            <span>Change map<br />Dark border = untouched desk</span>
+          </div>
+        </div>
+        <div class="stat-pill">
+          Untouched table area: 91.55% within ±2<br />
+          Only the masked mug in the center changed
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: 4K UPSCALE -->
+  <section id="t5" class="panel">
+    <div class="upscale-pill">
+      <b>1K → 4K</b> 1024×1024 → 4096×4096 (16× pixels)
+      <i>|</i> 30.1s · image-only input, no text prompt
+    </div>
+    <div class="zoom-grid" id="zoomGrid">
+      <div class="card-box">
+        <div class="zoom-head"><h3>Original 1K</h3><span>output/desk.png · 2.03 MB</span></div>
+        <div class="zoom-frame">
+          <img src="output/desk.png" alt="Original 1K desk" />
+          <span class="badge left">1024 × 1024</span>
+          <div class="lens"></div>
+        </div>
+      </div>
+      <div class="card-box">
+        <div class="zoom-head"><h3>Upscaled 4K</h3><span>output/desk_4k.png · 26.52 MB</span></div>
+        <div class="zoom-frame">
+          <img src="output/desk_4k.png" alt="Upscaled 4K desk" />
+          <span class="badge left">4096 × 4096</span>
+          <div class="lens"></div>
+        </div>
+      </div>
+    </div>
+    <div class="zoom-hint">Hover either image: both zoom 4× into the exact same spot</div>
+  </section>
+
+  <script>
+    // Tab switching
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab, .panel").forEach((el) => el.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    // Tab 1: Editable SVG
+    fetch("output/poster.svg").then((r) => r.text()).then((xml) => {
+      const host = document.getElementById("svgHost");
+      host.innerHTML = xml;
+      const svg = host.querySelector("svg");
+      const nodes = [...svg.querySelectorAll("text")].filter((n) => n.textContent.trim());
+      const fields = document.getElementById("svgFields");
+      const codeBox = document.getElementById("svgCode");
+      fields.innerHTML = "";
+      nodes.forEach((node, idx) => {
+        const target = node.querySelector("tspan") || node;
+        const wrap = document.createElement("div");
+        wrap.className = "field";
+        wrap.innerHTML = `<label>&lt;text&gt; #${idx + 1}</label><input value="${target.textContent.trim().replace(/"/g, "&quot;")}" />`;
+        const input = wrap.querySelector("input");
+        const syncCode = () => { codeBox.textContent = `<text>${target.textContent}</text>`; };
+        input.oninput = () => { target.textContent = input.value; syncCode(); };
+        input.onfocus = syncCode;
+        fields.appendChild(wrap);
+        if (idx === 0) syncCode();
+      });
+    });
+
+    // Tab 2: 3D Layers
+    const stage = document.getElementById("stage");
+    const stack = document.getElementById("stack");
+    const layers = document.querySelectorAll(".layer");
+    let exploded = false;
+    window.addEventListener("mousemove", (e) => {
+      if (exploded || !document.getElementById("t2").classList.contains("active")) return;
+      const x = (e.clientX / window.innerWidth - 0.5) * 2;
+      const y = (e.clientY / window.innerHeight - 0.5) * 2;
+      stack.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg)`;
+      layers.forEach((el, i) => {
+        el.style.transform = `translate3d(${x * i * 14}px, ${y * i * 14}px, ${i * 22}px)`;
+      });
+    });
+    document.getElementById("explodeBtn").onclick = (e) => {
+      exploded = !exploded;
+      stage.classList.toggle("exploded", exploded);
+      e.target.classList.toggle("active", exploded);
+      if (exploded) { stack.style.transform = ""; layers.forEach((el) => (el.style.transform = "")); }
+    };
+    document.getElementById("bgBtn").onclick = (e) => {
+      e.target.classList.toggle("active");
+      document.querySelectorAll(".fg").forEach((el) => {
+        el.style.opacity = el.style.opacity === "0" ? "1" : "0";
+      });
+    };
+
+    // Tab 3: Cutouts & Transparent
+    const bgModes = ["", "bg-light", "bg-neon"];
+    let bgIdx = 0;
+    document.getElementById("swapBg").onclick = () => {
+      bgIdx = (bgIdx + 1) % bgModes.length;
+      document.getElementById("cutoutArea").className = `split ${bgModes[bgIdx]}`;
+    };
+
+    // Tab 4: Locked Edit slider & mask overlay
+    const compare = document.getElementById("compare");
+    const slider = document.getElementById("compareSlider");
+    const setPos = (pct) => {
+      const clamped = Math.max(0, Math.min(100, pct));
+      compare.style.setProperty("--pos", `${clamped}%`);
+      slider.value = clamped;
+    };
+    slider.oninput = () => setPos(Number(slider.value));
+    let dragging = false;
+    const moveFromEvent = (e) => {
+      const rect = compare.getBoundingClientRect();
+      setPos(((e.clientX - rect.left) / rect.width) * 100);
+    };
+    compare.onpointerdown = (e) => { dragging = true; moveFromEvent(e); };
+    window.addEventListener("pointermove", (e) => { if (dragging) moveFromEvent(e); });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    document.getElementById("toggleMask").onclick = (e) => {
+      e.target.classList.toggle("active");
+      compare.classList.toggle("show-mask");
+    };
+    document.getElementById("snapBefore").onclick = () => setPos(100);
+    document.getElementById("snapAfter").onclick = () => setPos(0);
+
+    // Tab 5: 4K Upscale, one cursor drives a 4x lens on both images
+    const ZOOM = 4;
+    const zoomGrid = document.getElementById("zoomGrid");
+    const zoomFrames = [...zoomGrid.querySelectorAll(".zoom-frame")];
+    const showZoom = (e) => {
+      const r = e.currentTarget.querySelector("img").getBoundingClientRect();
+      const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));   // 0..1 across
+      const v = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));   // 0..1 down
+      zoomGrid.classList.add("zooming");
+      zoomFrames.forEach((frame) => {
+        const lens = frame.querySelector(".lens");
+        const w = frame.clientWidth, h = frame.clientHeight;
+        const half = lens.offsetWidth / 2, inner = lens.clientWidth / 2;
+        lens.style.left = `${u * w - half}px`;
+        lens.style.top = `${v * h - half}px`;
+        lens.style.backgroundSize = `${w * ZOOM}px ${h * ZOOM}px`;
+        lens.style.backgroundPosition = `${inner - u * w * ZOOM}px ${inner - v * h * ZOOM}px`;
+      });
+    };
+    zoomFrames.forEach((frame) => {
+      const src = frame.querySelector("img").getAttribute("src");
+      frame.querySelector(".lens").style.backgroundImage = `url("${src}")`;
+      frame.addEventListener("pointermove", showZoom);
+      frame.addEventListener("pointerleave", () => zoomGrid.classList.remove("zooming"));
+    });
+  </script>
+</body>
+</html>
